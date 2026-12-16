@@ -57,3 +57,9 @@ node portable.mjs
 main 保存可构建版本。新任务从最新 main 建立 feat/、fix/ 或 docs/ 短分支，按功能提交，推送分支后发起 Pull Request。说明改动、验证步骤和已知限制，构建通过后合并。发布时使用 v主版本.次版本.修订号 标签。
 
 公开仓库只收录源代码、配置、文档与合成示例。请勿提交原始影像、航线、图纸、私有坐标或凭据。离线页面由构建生成，可在 GitHub Actions 的 Web build 成功记录中下载 SpaceTwin-offline。
+
+## 只读航线预览
+
+点击「导入航线」选择本地 KML、KMZ 或 WPML。支持单条 LineString 或按文件顺序排列的 Point。KMZ 优先读取 waylines.wpml，其次 doc.kml，再取首个路线文件。仅显示几何，不能下发飞行。单文件和解压后的路线内容上限均为 8 MB，每条至多 2000 点。使用近似局部投影和球面水平距离，无在线底图。未验证具体机型。
+
+导出 JSON 的 geo.coords 含原始经纬度及可选第三维，分享前请检查位置隐私。测试需先构建离线页面并准备 Playwright 和 Edge，再运行 node route.test.cjs。

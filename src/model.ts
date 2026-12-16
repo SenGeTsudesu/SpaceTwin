@@ -1,6 +1,6 @@
 export type XY=[number,number]
 type Station={id:string,xy:XY}
-export type Project={name:string, indoor:boolean,demo:boolean,stations:Station[],routes:{version:number,ids:string[]}[],visits:{date:string,ids:string[]}[]}
+export type Project={geo?:{coords:[number,number,number?][],distance:number,scale:number},name:string, indoor:boolean,demo:boolean,stations:Station[],routes:{version:number,ids:string[]}[],visits:{date:string,ids:string[]}[]}
 export const key='spacetwin.projects.v2'
 export function create(name:string,indoor:boolean,locations:XY[]=[]):Project{
  const stations=locations.map((xy,i)=>({id:'P'+String(i+1).padStart(2,'0'),xy}))
