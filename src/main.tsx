@@ -1,3 +1,7 @@
+import {Geo,type Sheet} from './Geo'
+import {project as routeProject,type Coord} from './route'
+import {Theme,Rail,Roadmap,Drawing,groups} from './Modules'
+import {metadata,nearest,Preview,type Asset} from './Media'
 import {Timeline,gap,positions} from './Timeline'
 import {Splats,type Pose} from './Splats'
 import {readRoute} from './route'
@@ -7,6 +11,7 @@ import {Layers,Box,Plus,Minus,Play,Pause,Focus,MapPin,Route,Download,PanelLeft,U
 import {create,restore,key,Project,XY} from './model'
 import {Scene} from './Scene'
 import './style.css'
+import './workspace.css'
 
 function App(){
  const [all,save]=useState(restore),[index,select]=useState(0),[cursor,time]=useState(-1),[speed,rate]=useState(1000)
@@ -28,7 +33,38 @@ function App(){
  const timed=relative&&p.visits.length>1
  const ticks=positions(p.visits,timed)
  const last=ticks.length-1
- const [three,view]=useState(false)
+ const [tab,pick]=useState(0),[screen,switchTo]=useState(0)
+ const [draft,revise]=useState<Record<number,Coord[]>>({})
+ const [sheets,overlay]=useState<Record<number,Sheet|undefined>>({})
+ const [assets,library]=useState<Record<number,Asset[]>>({})
+ const [photo,preview]=useState<Asset>(),[focus,fly]=useState<[number,number]>()
+ const [filter,narrow]=useState('all')
+ const [loading,importing]=useState(false)
+ const sheet=sheets[index],files=assets[index]||[],coords=draft[index]??p.geo?.coords??[]
+ const three=screen===3&&!photo
+ function changeScreen(n:number){preview(undefined);switchTo(n);draw(false);play(false);if(n===3&&!three)ready('')}
+ function view(on:boolean){changeScreen(on?3:0)}
+ function tool(n:number){pick(n);show(true);if(n===1||n===3)changeScreen(1)}
+ function change(c:Coord[]){revise(prev=>({...prev,[index]:c}))}
+ function copyRoute(){
+  try{const next=routeProject(coords,p.name+' · 编辑副本');save([...all,next]);open(all.length)}
+  catch(e){alert(String(e))}
+ }
+ async function ingest(list:File[]){
+  importing(true)
+  try{
+   const batch:Asset[]=[]
+   for(const file of list)batch.push(await metadata(file))
+   library(prev=>({...prev,[index]:[...prev[index]||[],...batch].sort((a,b)=>a.time.localeCompare(b.time))}))
+  }finally{importing(false)}
+ }
+ function apply(next?:Sheet){
+  if(sheet&&sheet.url!==next?.url)URL.revokeObjectURL(sheet.url)
+  overlay({...sheets,[index]:next})
+  changeScreen(1)
+  if(next&&sheet?.url!==next.url)fly([(next.corners[0][0]+next.corners[2][0])/2,(next.corners[0][1]+next.corners[2][1])/2])
+ }
+
  const cameras=useRef<Record<number,{current:Pose|null}>>({})
  const pose=cameras.current[index]??={current:null}
  const [loaded,ready]=useState('')
@@ -46,7 +82,7 @@ function App(){
  },[playing,p,speed,at,timed,duration,last,three,loaded,frame])
 
  function reset(){scale(1);move([0,0])}
- function open(i:number){select(i);time(-1);play(false);draw(false);reset();set([true,true,true])}
+ function open(i:number){narrow("all");preview(undefined);fly(undefined);select(i);time(-1);play(false);draw(false);reset();set([true,true,true])}
  function update(next:Project){save(all.map((a,i)=>i===index?next:a))}
  function add(xy:XY){
   const id='P'+String(p.stations.length+1).padStart(2,'0')
@@ -58,17 +94,48 @@ function App(){
   a.download=p.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
  return <>
- <header><Box color="#45e2ca" size={25}/><strong>SpaceTwin</strong><div className="switch"><button className={!three?'active':''} onClick={()=>view(false)}>2D 地图</button><button className={three?'active':''} onClick={()=>{draw(false);if(!three)ready("");view(true)}}>3D 高斯</button></div><button onClick={()=>show(!panel)} title="切换侧栏"><PanelLeft/></button>
+ <header><Box color="#45e2ca" size={25}/><strong>SpaceTwin</strong><div className="switch">{['2D 地图','GIS','地球','3D 高斯'].map((t,i)=><button key={t} className={screen===i&&!photo?'active':''} onClick={()=>changeScreen(i)}>{t}</button>)}</div><button onClick={()=>show(!panel)} title="切换侧栏"><PanelLeft/></button>
  <select aria-label="项目" value={index} onChange={e=>open(+e.target.value)}>{all.map((a,i)=><option key={i} value={i}>{a.name}</option>)}</select>
  <button onClick={()=>dialog.current?.showModal()}><Plus/>新建项目</button><input hidden type="file" ref={input} accept=".kml,.kmz,.wpml" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void load(f)}}/>
- <button onClick={()=>input.current?.click()}>导入航线</button><i/><small>{status}</small><button onClick={exportFile}><Download/>导出 JSON</button></header>
- <main>{panel&&<aside><h3><Layers/>空间图层</h3>
+ <button onClick={()=>input.current?.click()}>导入航线</button><i/><small>{status}</small><Theme/><button onClick={exportFile}><Download/>导出 JSON</button></header>
+ <main><Rail tab={tab} pick={tool}/>{panel&&<aside>{tab===0?<><h3><Layers/>空间图层</h3>
  {[p.geo?'参考网格':p.indoor?'户型平面':'光伏方阵','采集路线','固定点位'].map((s,i)=><label key={s} title="二维图层"><input type="checkbox" checked={visible[i]} onChange={()=>{view(false);set(visible.map((b,j)=>j===i?!b:b))}}/>{s}</label>)}
  <h3><Route/>采集顺序 <i/>v{route.version}</h3>
- {points.map((s,i)=><button title={p.geo?.coords[i].join(', ')} className="station"  key={s.id} onClick={()=>{view(false);move([500-s.xy[0],290-s.xy[1]]);scale(1.65)}}><MapPin/>{s.id}<i/><small>{!v?(p.geo?'定位':'待采集'):!(v.planned??p.stations.slice(0,p.indoor?5:6).map(a=>a.id)).includes(s.id)?'待采集':v.ids.includes(s.id)?'已记录':'缺拍'}</small></button>)}
- {!points.length&&<p>选择「添加点位」后，在画布上按顺序点击。</p>}</aside>}
+ {points.map((s,i)=><button title={p.geo?.coords[i].join(', ')} className="station"  key={s.id} onClick={()=>{if(p.geo){changeScreen(1);const [x,y]=p.geo.coords[i];fly([x,y]);return}view(false);move([500-s.xy[0],290-s.xy[1]]);scale(1.65)}}><MapPin/>{s.id}<i/><small>{!v?(p.geo?'定位':'待采集'):!(v.planned??p.stations.slice(0,p.indoor?5:6).map(a=>a.id)).includes(s.id)?'待采集':v.ids.includes(s.id)?'已记录':'缺拍'}</small></button>)}
+ {!points.length&&<p>选择「添加点位」后，在画布上按顺序点击。</p>}</>:<>
+ <h3>{groups[tab]}工作区</h3>
+ {tab===4&&<><h4>输入检查</h4><p>图片 {files.filter(a=>!a.video).length}　视频 {files.filter(a=>a.video).length}<br/>含定位 {files.filter(a=>a.gps).length}　含时间 {files.filter(a=>a.time!=='时间未知').length}</p>
+ <button onClick={()=>tool(2)}>管理源素材</button>
+ <button disabled={!files.length} onClick={()=>{
+  const data=files.map(({file,time,gps,video})=>({name:file.name,bytes:file.size,time,gps,video}))
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  link.download='sources.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }}>导出素材清单</button></>}
+ {tab===1&&<>
+ <button onClick={()=>input.current?.click()}>导入 KML / KMZ</button>
+ <p>在 GIS 或地球上单击添加点位，拖动编号调整位置。草稿仅本次会话有效。</p>
+ <button disabled={!coords.length} className="active" onClick={copyRoute}>另存为项目 · {coords.length} 点</button>
+ <button disabled={!draft[index]} onClick={()=>revise(prev=>{const copy={...prev};delete copy[index];return copy})}>还原原路线</button>
+ {coords.map(([x,y],i)=><div className="coord" key={i}><button onClick={()=>{changeScreen(1);fly([x,y])}}>{i+1}　{x.toFixed(5)}, {y.toFixed(5)}</button><button title="删除点" onClick={()=>change(coords.filter((_,j)=>i!==j))}>×</button></div>)}</>}
+ {tab===2&&<>
+ <label className="upload">{loading?'读取中…':'＋ 导入照片与视频'}<input hidden multiple disabled={loading} type="file" accept="image/*,video/*" onChange={e=>{void ingest(Array.from(e.target.files||[]));e.target.value=''}}/></label>
+ <p>{files.length} 份 · 本次会话　按拍摄时间排序</p>
+ {p.geo&&<select aria-label="历史点位" value={filter} onChange={e=>narrow(e.target.value)}><option value="all">所有历史点位</option><option value="-1">未匹配</option>{points.map((s,i)=><option key={s.id} value={i}>{s.id}</option>)}</select>}
+ {files.map(a=>{
+  const match=nearest(a,p.geo?.coords||[])
+  if(filter!=='all'&&match!==Number(filter))return null
+  return <div className="asset"  key={a.url}><button onClick={()=>{play(false);preview(a)}}>{a.video?'视频': '照片'} · {a.file.name}<small>{a.time}</small></button>
+  {a.gps?<button onClick={()=>{changeScreen(1);fly(a.gps)}}>{match<0?'GPS 定位':'附近 '+points[match]?.id+' · 30 m 内'}</button>:<small>无 GPS</small>}</div>
+ })}</>}
+ {tab===3&&<Drawing sheet={sheet} apply={apply}/>}
+ {tab===4&&<><button className="active" onClick={()=>changeScreen(3)}>查看高斯模型</button><p>{p.visits.filter(v=>v.model).length} 期已关联 · 训练引擎待接入</p></>}
+ {tab===5&&<p>已记录 {p.visits.length} 次采集。使用下方时间轴逐期回放。</p>}
+ {tab===6&&<p>{p.name} · {points.length} 个点位</p>}
+ {tab===7&&<button onClick={exportFile}>导出项目 JSON</button>}
+ <Roadmap tab={tab}/></>}</aside>}
  <section>
- {three?<Splats pose={pose} key={frame} linked={v?.model} canLink={!!v}
+ {photo?<Preview key={photo.url} asset={photo} close={()=>preview(undefined)}/>:screen===1||screen===2?<Geo key={index} globe={screen===2} edit={tab===1&&panel} coords={coords} change={change} sheet={sheet} focus={focus}/>:three?<Splats pose={pose} key={frame} linked={v?.model} canLink={!!v}
  stage={p.demo&&!p.indoor&&v&&!v.clock?Math.min(12,Math.max(0,Number(v.date.slice(-2))-2)):undefined}
  pause={()=>play(false)} done={()=>ready(frame)} associate={associate}/>:<>
  <svg className="map" style={{background:p.geo&&!visible[0]?'#122529':undefined,cursor:edit?'crosshair':'grab'}} viewBox={[(500-offset[0])-500/zoom,(290-offset[1])-290/zoom,1000/zoom,580/zoom].join(' ')}

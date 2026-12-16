@@ -2,7 +2,7 @@ import {unzipSync} from 'fflate'
 import {create,XY} from './model'
 
 const limit=8*1024*1024
-type Coord=[number,number,number?]
+export type Coord=[number,number,number?]
 const rad=Math.PI/180
 const R=6371008.8
 function parsePoint(value:string):Coord{
@@ -12,7 +12,7 @@ function parsePoint(value:string):Coord{
   throw Error('存在无效经纬度或高度，请检查原始文件')
  return z===undefined?[x,y]:[x,y,z]
 }
-function project(coords:Coord[],name:string){
+export function project(coords:Coord[],name:string){
  if(!coords.length||coords.length>2000)throw Error('每条路线需包含 1 至 2000 个点位')
  const [x0,y0]=coords[0]
  let distance=0
