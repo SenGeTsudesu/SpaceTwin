@@ -3,7 +3,7 @@ import {Viewer,PlyLoader,SplatLoader,KSplatLoader,RenderMode} from '@mkkellogg/g
 import {Box,Upload,Focus,ArrowLeft} from 'lucide-react'
 
 // Binary SPLAT records: position, scale, RGBA, quaternion (wxyz).
-function solar(){
+export function solar(){
  const data=new ArrayBuffer(32000*32),f=new Float32Array(data),u=new Uint8Array(data)
  let n=0
  function dot(x:number,y:number,z:number,s:number,c:number[],sy=s){
@@ -23,8 +23,8 @@ function solar(){
  }
  return new File([data.slice(0,n*32)],'光伏阵列 · 合成演示.splat')
 }
-export function Splats({back}:{back:()=>void}){
- const [file,choose]=useState(solar),[status,set]=useState(''),[count,show]=useState(0)
+export function Splats({file,choose}:{file:File,choose:(f:File)=>void}){
+ const [status,set]=useState(''),[count,show]=useState(0)
  const host=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null),reset=useRef(()=>{})
  useEffect(()=>{
   let viewer:InstanceType<typeof Viewer>,closed=false
@@ -66,15 +66,12 @@ export function Splats({back}:{back:()=>void}){
   return ()=>{closed=true;if(viewer){el.style.display="none";document.body.append(el);void viewer.dispose().finally(()=>el.remove())}else el.remove()}
  },[file])
  return <>
- <header><Box color="#45e2ca"/><strong>SpaceTwin</strong><button onClick={back}><ArrowLeft/>二维工作台</button><i/>
+ <div ref={host} style={{position:'absolute',inset:0,background:'#101921'}}/>
+ <div className="tools">
  <button onClick={()=>choose(solar())}>光伏示例</button>
  <button className="active" onClick={()=>input.current?.click()}><Upload/>打开高斯模型</button>
- <input ref={input} hidden type="file" accept=".ply,.splat,.ksplat" onChange={e=>{const f=e.target.files?.[0];if(f)choose(f);e.target.value=''}}/></header>
- <main><section ref={host} style={{background:'#101921'}}/>
- <aside><h3>3DGS　/　模型浏览</h3><p style={{overflowWrap:'anywhere'}}>{file.name}</p>
- <h2>{count.toLocaleString()} <small>个高斯</small></h2><p role="status">{status||'本地渲染 · 按需刷新'}</p>
- <button disabled={!count} onClick={()=>reset.current()}><Focus/>适应视图</button>
- <h3>视角控制</h3><p>左键旋转　右键平移</p><p>滚轮缩放</p>
- <h3>支持格式</h3><p>二进制 3DGS PLY<br/>SPLAT / KSPLAT</p><p>单文件上限 80 MB</p>
- <p>仅在本机预览，退出后释放模型。照片需先经外部训练。</p></aside></main></>
+ <input ref={input} hidden type="file" accept=".ply,.splat,.ksplat" onChange={e=>{const f=e.target.files?.[0];if(f)choose(f);e.target.value=''}}/></div>
+ <div className="zoom"><button disabled={!count} title="适应视图" onClick={()=>reset.current()}><Focus/></button></div>
+ <small className="tag" role="status">{status||<>{file.name}　·　{count.toLocaleString()} 个高斯　·　静态预览，未关联采集时间</>}</small>
+ </>
 }

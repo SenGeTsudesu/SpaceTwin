@@ -15,7 +15,7 @@ const assert=require('node:assert/strict')
  await p.reload()
  assert.match(await p.locator('footer').innerText(),/距上次 9秒/)
  await p.getByText('播放',{exact:true}).click()
- await p.waitForTimeout(1200)
+ await p.waitForTimeout(450)
  assert.equal(await p.locator('b').innerText(),'2026-12-01')
  console.log('Timeline PASS')
  }finally{await browser.close()}
