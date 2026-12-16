@@ -63,3 +63,6 @@ main 保存可构建版本。新任务从最新 main 建立 feat/、fix/ 或 doc
 点击「导入航线」选择本地 KML、KMZ 或 WPML。支持单条 LineString 或按文件顺序排列的 Point。KMZ 优先读取 waylines.wpml，其次 doc.kml，再取首个路线文件。仅显示几何，不能下发飞行。单文件和解压后的路线内容上限均为 8 MB，每条至多 2000 点。使用近似局部投影和球面水平距离，无在线底图。未验证具体机型。
 
 导出 JSON 的 geo.coords 含原始经纬度及可选第三维，分享前请检查位置隐私。测试需先构建离线页面并准备 Playwright 和 Edge，再运行 node route.test.cjs。
+## 3D 高斯查看器
+
+点击顶部「3D 高斯」进入合成光伏阵列。使用 Three.js 和 GaussianSplats3D，需 WebGL2。可尝试加载本地 3DGS 二进制 PLY、SPLAT、KSPLAT 文件，限制 80 MB。暂不提供照片训练或模型持久化。Edge 回归测试运行 node splat.test.cjs。

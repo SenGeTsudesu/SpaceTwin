@@ -19,3 +19,5 @@ SpaceTwin.html
 *.ply
 *.sog
 *.sqlite*
+*.splat
+*.ksplat

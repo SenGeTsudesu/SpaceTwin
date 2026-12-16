@@ -1,3 +1,4 @@
+import {Splats} from './Splats'
 import {readRoute} from './route'
 import {useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -35,8 +36,10 @@ function App(){
   a.href=URL.createObjectURL(new Blob([JSON.stringify({schema:2,coordinates:p.geo?'WGS84 + local-svg':'local-svg',project:p},null,2)],{type:'application/json'}))
   a.download=p.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
+ const [three,view]=useState(false)
+ if(three)return <Splats back={()=>view(false)}/>
  return <>
- <header><Box color="#45e2ca" size={25}/><strong>SpaceTwin</strong><button onClick={()=>show(!panel)} title="切换侧栏"><PanelLeft/></button>
+ <header><Box color="#45e2ca" size={25}/><strong>SpaceTwin</strong><button className="active" onClick={()=>{play(false);view(true)}}>3D 高斯</button><button onClick={()=>show(!panel)} title="切换侧栏"><PanelLeft/></button>
  <select aria-label="项目" value={index} onChange={e=>open(+e.target.value)}>{all.map((a,i)=><option key={i} value={i}>{a.name}</option>)}</select>
  <button onClick={()=>dialog.current?.showModal()}><Plus/>新建项目</button><input hidden type="file" ref={input} accept=".kml,.kmz,.wpml" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void load(f)}}/>
  <button onClick={()=>input.current?.click()}>导入航线</button><i/><small>{status}</small><button onClick={exportFile}><Download/>导出 JSON</button></header>
