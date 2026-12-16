@@ -1,5 +1,5 @@
 import {Timeline,gap,positions} from './Timeline'
-import {Splats,solar} from './Splats'
+import {Splats,type Pose} from './Splats'
 import {readRoute} from './route'
 import {useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -28,14 +28,22 @@ function App(){
  const timed=relative&&p.visits.length>1
  const ticks=positions(p.visits,timed)
  const last=ticks.length-1
+ const [three,view]=useState(false)
+ const cameras=useRef<Record<number,{current:Pose|null}>>({})
+ const pose=cameras.current[index]??={current:null}
+ const [loaded,ready]=useState('')
+ const frame=[index,at,v?.date,v?.clock,v?.model].join('/')
+ function associate(model?:string){
+  save(previous=>previous.map((item,i)=>i!==index?item:{...item,visits:item.visits.map(record=>record===v?{...record,model}:record)}))
+ }
  const jump=(i:number)=>{play(false);time(i)}
  useEffect(()=>{
-  if(!playing)return
+  if(!playing||three&&loaded!==frame)return
   if(at>=last){play(false);return}
   const delay=timed?duration*1000*(ticks[at+1]-ticks[at]):speed
   const timer=setTimeout(()=>time(at+1),delay)
   return ()=>clearTimeout(timer)
- },[playing,p,speed,at,timed,duration,last])
+ },[playing,p,speed,at,timed,duration,last,three,loaded,frame])
 
  function reset(){scale(1);move([0,0])}
  function open(i:number){select(i);time(-1);play(false);draw(false);reset();set([true,true,true])}
@@ -49,13 +57,8 @@ function App(){
   a.href=URL.createObjectURL(new Blob([JSON.stringify({schema:2,coordinates:p.geo?'WGS84 + local-svg':'local-svg',project:p},null,2)],{type:'application/json'}))
   a.download=p.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
- const [three,view]=useState(false)
- const [models,keep]=useState<Record<number,File>>({})
- const sample=useRef<File|null>(null)
- if(three&&!sample.current)sample.current=solar()
-
  return <>
- <header><Box color="#45e2ca" size={25}/><strong>SpaceTwin</strong><div className="switch"><button className={!three?'active':''} onClick={()=>view(false)}>2D 地图</button><button className={three?'active':''} onClick={()=>{draw(false);view(true)}}>3D 高斯</button></div><button onClick={()=>show(!panel)} title="切换侧栏"><PanelLeft/></button>
+ <header><Box color="#45e2ca" size={25}/><strong>SpaceTwin</strong><div className="switch"><button className={!three?'active':''} onClick={()=>view(false)}>2D 地图</button><button className={three?'active':''} onClick={()=>{draw(false);if(!three)ready("");view(true)}}>3D 高斯</button></div><button onClick={()=>show(!panel)} title="切换侧栏"><PanelLeft/></button>
  <select aria-label="项目" value={index} onChange={e=>open(+e.target.value)}>{all.map((a,i)=><option key={i} value={i}>{a.name}</option>)}</select>
  <button onClick={()=>dialog.current?.showModal()}><Plus/>新建项目</button><input hidden type="file" ref={input} accept=".kml,.kmz,.wpml" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void load(f)}}/>
  <button onClick={()=>input.current?.click()}>导入航线</button><i/><small>{status}</small><button onClick={exportFile}><Download/>导出 JSON</button></header>
@@ -65,7 +68,9 @@ function App(){
  {points.map((s,i)=><button title={p.geo?.coords[i].join(', ')} className="station"  key={s.id} onClick={()=>{view(false);move([500-s.xy[0],290-s.xy[1]]);scale(1.65)}}><MapPin/>{s.id}<i/><small>{!v?(p.geo?'定位':'待采集'):!(v.planned??p.stations.slice(0,p.indoor?5:6).map(a=>a.id)).includes(s.id)?'待采集':v.ids.includes(s.id)?'已记录':'缺拍'}</small></button>)}
  {!points.length&&<p>选择「添加点位」后，在画布上按顺序点击。</p>}</aside>}
  <section>
- {three?<Splats key={index} file={models[index]??sample.current!} choose={file=>keep({...models,[index]:file})}/>:<>
+ {three?<Splats pose={pose} key={frame} linked={v?.model} canLink={!!v}
+ stage={p.demo&&!p.indoor&&v&&!v.clock?Math.min(12,Math.max(0,Number(v.date.slice(-2))-2)):undefined}
+ pause={()=>play(false)} done={()=>ready(frame)} associate={associate}/>:<>
  <svg className="map" style={{background:p.geo&&!visible[0]?'#122529':undefined,cursor:edit?'crosshair':'grab'}} viewBox={[(500-offset[0])-500/zoom,(290-offset[1])-290/zoom,1000/zoom,580/zoom].join(' ')}
  onWheel={e=>scale(Math.max(.4,Math.min(6,zoom*Math.exp(-e.deltaY*.001))))}
  onPointerDown={e=>{

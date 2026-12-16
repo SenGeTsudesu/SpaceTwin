@@ -45,7 +45,7 @@ export function Timeline({project,at,jump,append,ticks,relative}:{ticks:number[]
  <div className="rail" style={{background:'linear-gradient(to right,#47dcc6 '+pos*100+'%,#415668 0)'}}/>
  {records.map((a,i)=>{
   const visible=i===0||i===ticks.length-1||(ticks[i]>.08&&ticks[i]<.92&&i%Math.ceil(records.length/7)===0&&(!relative||ticks[i]-ticks[i-1]>.1))
-  return <button key={i} aria-label={a.date.slice(5).replace('-','/')+(a.clock?' '+a.clock:'')} className={at===i?'tick chosen':'tick'} style={{left:ticks[i]*100+'%'}} onClick={()=>jump(i)} title={a.date+' '+(a.clock||'时刻未知')}>{visible&&<span>{sameDay?a.clock:a.date.slice(5).replace('-','/')}</span>}</button>
+  return <button key={i} aria-label={a.date.slice(5).replace('-','/')+(a.clock?' '+a.clock:'')} className={'tick'+(at===i?' chosen':'')+(a.model?' linked':'')} style={{left:ticks[i]*100+'%'}} onClick={()=>jump(i)} title={a.date+' '+(a.clock||'时刻未知')+(a.model?' · 已关联高斯模型':'')}>{visible&&<span>{sameDay?a.clock:a.date.slice(5).replace('-','/')}</span>}</button>
  })}
  <input type="range" aria-label="时间游标" min="0" max="100000" value={Math.round(pos*100000)} onChange={e=>scrub(+e.target.value/100000)}/>
  </div>}

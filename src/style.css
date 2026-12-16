@@ -15,3 +15,4 @@ footer>div:first-child{flex-wrap:wrap}.track{margin-top:10px}.track nav{margin:0
 @media(max-width:1160px){header{gap:5px;padding:9px}header small{display:none}header select{max-width:16vw}header button{padding:8px}strong{margin:0;font-size:17px}}
 .ruler .tick{z-index:2;pointer-events:auto}.ruler .chosen{pointer-events:none;z-index:3}.tick span{left:50%;transform:translateX(-50%)}
 .ruler{touch-action:none;cursor:ew-resize;user-select:none}
+.emptyModel{position:absolute;inset:40% 0 auto;text-align:center;color:#aec3d5}.tick.linked:before{content:"";position:absolute;bottom:11px;width:7px;height:7px;background:#f9bb63;transform:rotate(45deg)}
